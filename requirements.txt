@@ -1,0 +1,7 @@
+yt-dlp[default]
+anthropic>=2.22
+flask>=3.0
+pillow
+numpy
+# Optional, for videos without captions (about 200 MB):
+# faster-whisper

@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Video notes</title>
+<meta name="claude:search" content="A local app that turns a YouTube video into detailed study notes, with screenshots of the diagrams, slides and board writing placed beside the text they explain. Notes are laid out like Cornell notes: questions in a margin column, notes beside them, a summary and self-test at the end. You can jump to any moment, swap or add screenshots, edit sections and export to Markdown or a web page.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@500;700;800&family=Atkinson+Hyperlegible+Next:ital,wght@0,400;0,700;1,400&family=Kalam:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <a class="mark" href="#/"><span class="dot"></span>Video notes</a>
+  <nav>
+    <a href="#/" id="toLibrary">Library</a>
+    <button type="button" class="link" id="openSettings">Settings</button>
+  </nav>
+</header>
+
+<main id="home">
+  <section class="band desk">
+    <div class="hero">
+      <div class="pitch">
+        <h1>Notes from any video, with the pictures that matter</h1>
+        <p>Paste a YouTube link. You get detailed study notes, with screenshots of the diagrams, slides and board work next to the text they explain.</p>
+      </div>
+      <form id="make" class="sheet-card" autocomplete="off">
+        <label for="link">YouTube link</label>
+        <div class="linkrow">
+          <input id="link" name="link" type="url" inputmode="url" placeholder="https://www.youtube.com/watch?v=…" required>
+          <button class="go" type="submit" id="makeBtn">Make notes</button>
+        </div>
+        <fieldset class="choice" id="engines">
+          <legend>Written by</legend>
+          <label><input type="radio" name="engine" value="claude" id="engClaude"><span><b>Claude</b><small id="claudeHint">Looks at the pictures. About 2¢ a minute of video.</small></span></label>
+          <label><input type="radio" name="engine" value="groq" id="engGroq"><span><b>Groq</b><small id="groqHint">Free. Reads only the words; pictures picked by this computer.</small></span></label>
+          <label><input type="radio" name="engine" value="plain" id="engPlain"><span><b>No AI</b><small>The transcript under chapter headings, with screenshots.</small></span></label>
+        </fieldset>
+        <div class="row2">
+          <div><label for="detail">Length</label>
+            <select id="detail"><option value="deep">As detailed as possible</option><option value="standard">Standard</option></select></div>
+          <div><label for="language">Language</label>
+            <input id="language" placeholder="English"></div>
+        </div>
+        <label for="focus">Anything to focus on? <span class="soft">Optional</span></label>
+        <input id="focus" placeholder="For example: the proofs, exam-style definitions, the code">
+        <p class="err" id="makeErr" role="alert"></p>
+      </form>
+    </div>
+    <div class="job" id="job" hidden>
+      <div class="jobhead">
+        <div><b id="jobTitle">Starting</b><span id="jobTime"></span></div>
+        <button type="button" class="ghost" id="jobCancel">Cancel</button>
+      </div>
+      <ol class="steps" id="jobSteps"><li>Video</li><li>Words</li><li>Pictures</li><li>Notes</li></ol>
+      <div class="bar"><i id="jobBar"></i></div>
+      <p id="jobMsg" aria-live="polite"></p>
+    </div>
+  </section>
+  <section class="band">
+    <div class="wrap">
+      <h2>Your notes</h2>
+      <div id="library" class="cards"></div>
+    </div>
+  </section>
+</main>
+
+<main id="note" hidden>
+  <div class="split">
+    <aside class="side">
+      <div class="player"><div id="yt"></div></div>
+      <div class="sidebtns">
+        <button type="button" id="snap">Screenshot this moment</button>
+      </div>
+      <div class="tabs" role="tablist">
+        <button type="button" role="tab" id="tabPics" aria-selected="true">Pictures</button>
+        <button type="button" role="tab" id="tabWords" aria-selected="false">Transcript</button>
+      </div>
+      <div id="pics" class="strip"></div>
+      <div id="words" class="words" hidden>
+        <input id="wordFind" type="search" placeholder="Search the transcript">
+        <div id="wordList"></div>
+      </div>
+    </aside>
+    <article class="paper" id="paper"></article>
+  </div>
+</main>
+
+<dialog id="settings">
+  <form method="dialog" id="setForm">
+    <h2>Settings</h2>
+    <h3>Claude</h3>
+    <p class="soft" id="claudeState"></p>
+    <label for="claudeKey">Claude API key</label>
+    <input id="claudeKey" type="password" autocomplete="off" placeholder="sk-ant-…">
+    <p class="small">Easiest: install Anthropic's <code>ant</code> tool and run <code>ant auth login</code> in a terminal, and leave this empty. Or create a key at platform.claude.com, under API keys. This is a Console account, billed separately from a claude.ai plan.</p>
+    <h3>Groq</h3>
+    <label for="groqKey">Groq API key</label>
+    <input id="groqKey" type="password" autocomplete="off" placeholder="gsk_…">
+    <p class="small">Free, no card: console.groq.com/keys.</p>
+    <label for="groqModel">Groq model <span class="soft">Optional</span></label>
+    <input id="groqModel" placeholder="Picked for you">
+    <p class="small">Keys are stored on this computer, in your user folder, and are only sent to the service they belong to.</p>
+    <p class="small" id="libPath"></p>
+    <div class="dlgbtns"><button type="button" class="ghost" id="setClose">Close</button><button type="submit" class="go" id="setSave">Save</button></div>
+  </form>
+</dialog>
+
+<dialog id="picker">
+  <div class="pickhead">
+    <h2 id="pickTitle">Choose a picture</h2>
+    <button type="button" class="ghost" id="pickClose">Close</button>
+  </div>
+  <button type="button" id="pickSnap" class="go wide"></button>
+  <p class="err" id="pickErr" role="alert"></p>
+  <div id="pickGrid" class="pickgrid"></div>
+</dialog>
+
+<dialog id="again">
+  <form method="dialog" id="againForm">
+    <h2>Write these notes again</h2>
+    <p class="small">The video and pictures are kept, so this only rewrites the text. The current notes stay available as the earlier version.</p>
+    <label for="againEngine">Written by</label>
+    <select id="againEngine"><option value="claude">Claude</option><option value="groq">Groq</option><option value="plain">No AI</option></select>
+    <label for="againDetail">Length</label>
+    <select id="againDetail"><option value="deep">As detailed as possible</option><option value="standard">Standard</option></select>
+    <label for="againLanguage">Language</label>
+    <input id="againLanguage" placeholder="English">
+    <label for="againFocus">Anything to focus on?</label>
+    <input id="againFocus">
+    <p class="err" id="againErr" role="alert"></p>
+    <div class="dlgbtns"><button type="button" class="ghost" id="againClose">Cancel</button><button type="submit" class="go" id="againGo">Write again</button></div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status" hidden><span id="toastMsg"></span><button type="button" id="toastUndo" class="link">Undo</button></div>
+
+<script src="/static/vendor/marked.min.js"></script>
+<script src="/static/vendor/purify.min.js"></script>
+<script src="/static/vendor/katex.min.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>
