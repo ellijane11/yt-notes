@@ -2,6 +2,7 @@
 
 Run start.bat, or: python app.py   then open http://localhost:8477
 """
+import hmac
 import io
 import json
 import os
@@ -148,11 +149,21 @@ def save_note(vid, notes, made, opt):
     write(home / "note.json", {**notes, **made, "created": int(time.time()), "detail": opt["detail"], "focus": opt["focus"]})
 
 
-# ---------- keeping other websites out: this server only answers its own page
+# ---------- keeping other websites out: this server only answers its own page,
+# or, while sharing (share.bat), visitors who know the password
+
+# The tunnel connects to its own port, and everything arriving there needs the password.
+SHARE_PORT = PORT + 1
+SHARE_PASSWORD = None
+
 
 @app.before_request
 def guard():
-    if request.host not in (f"localhost:{PORT}", f"127.0.0.1:{PORT}"):
+    if request.environ.get("SERVER_PORT") == str(SHARE_PORT):
+        given = request.authorization.password if request.authorization else ""
+        if not SHARE_PASSWORD or not hmac.compare_digest(given.encode(), SHARE_PASSWORD.encode()):
+            return "Enter the password shown in the share window.", 401, {"WWW-Authenticate": 'Basic realm="Video notes"'}
+    elif request.host not in (f"localhost:{PORT}", f"127.0.0.1:{PORT}"):
         return "Not here.", 403
     if request.method != "GET" and not request.is_json:
         return jsonify(error="Send JSON."), 415
@@ -404,6 +415,47 @@ def export(vid):
     return send_file(buf, "application/zip", as_attachment=True, download_name=f"{name}.zip")
 
 
+# ---------- sharing: a public link through Cloudflare's free tunnel, behind a password
+
+CLOUDFLARED = "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe"
+
+
+def share():
+    global SHARE_PASSWORD
+    import secrets
+    import subprocess
+    import urllib.request
+    c = settings()
+    if not c.get("share_password"):
+        c["share_password"] = "-".join(secrets.token_hex(3) for _ in range(3))
+        write(HOME / "settings.json", c)
+    SHARE_PASSWORD = c["share_password"]
+
+    tool = shutil.which("cloudflared") or HOME / "cloudflared.exe"
+    if not Path(tool).exists():
+        print("First share: downloading Cloudflare's tunnel program (about 60 MB)...")
+        urllib.request.urlretrieve(CLOUDFLARED, f"{tool}.part")
+        os.replace(f"{tool}.part", tool)
+
+    from werkzeug.serving import make_server
+    threading.Thread(target=make_server("127.0.0.1", SHARE_PORT, app, threaded=True).serve_forever, daemon=True).start()
+    tunnel = subprocess.Popen([str(tool), "tunnel", "--no-autoupdate", "--url", f"http://127.0.0.1:{SHARE_PORT}"],
+                              stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
+                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+
+    def watch():
+        for line in tunnel.stderr:
+            found = re.search(r"https://[a-z0-9-]+\.trycloudflare\.com", line)
+            if found:
+                print(f"\nPublic link:  {found.group(0)}\nPassword:     {SHARE_PASSWORD}  (any username)\n"
+                      "The link works while this window is open, and changes each time you share.\n")
+        print("The tunnel stopped. Close this window and run share.bat again.")
+
+    threading.Thread(target=watch, daemon=True).start()
+    import atexit
+    atexit.register(tunnel.terminate)
+
+
 def keep_downloader_fresh():
     """YouTube changes often and old downloaders stop working, so update it weekly."""
     mark = HOME / "updated"
@@ -425,6 +477,10 @@ if __name__ == "__main__":
     import socket
     with socket.socket() as probe:
         busy = probe.connect_ex(("127.0.0.1", PORT)) == 0
+    if "--share" in sys.argv:
+        if busy:
+            sys.exit("Video notes is already running. Close that window first, then run share.bat.")
+        share()
     if "--no-browser" not in sys.argv:
         threading.Timer(0 if busy else 1, webbrowser.open, (url,)).start()
     if busy:

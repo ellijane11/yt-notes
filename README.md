@@ -8,6 +8,10 @@ Double-click `start.bat`. The first start sets itself up, which takes a minute o
 
 It needs Python 3.10 or newer, ffmpeg (`winget install Gyan.FFmpeg`) and Node.js, which YouTube downloads use.
 
+## Share a link
+
+Double-click `share.bat` instead of `start.bat` to get a public link through Cloudflare's free tunnel. The window shows the link and a password; visitors need the password (any username). The link works while that window is open and changes each time. Videos are still downloaded on this computer. The first share downloads Cloudflare's tunnel program, about 60 MB.
+
 ## Who writes the notes
 
 | Choice | What it does | Cost |
