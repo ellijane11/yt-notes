@@ -10,7 +10,9 @@ It needs Python 3.10 or newer, ffmpeg (`winget install Gyan.FFmpeg`) and Node.js
 
 ## Share a link
 
-Double-click `share.bat` instead of `start.bat` to get a public link through Cloudflare's free tunnel. The window shows the link and a password; visitors need the password (any username). The link works while that window is open and changes each time. Videos are still downloaded on this computer. The first share downloads Cloudflare's tunnel program, about 60 MB.
+Double-click `share.bat` instead of `start.bat` to get a public link through Cloudflare's free tunnel. The window shows the link and a password; visitors need the password (any username). The link works while that window is open.
+
+The fixed link https://ellijane11.github.io/yt-notes/ always forwards to the current one: `share.bat` saves it in this repo's website field (through the GitHub CLI, `gh`), and `docs/index.html` looks it up. When nothing is being shared, that page says the app is offline. Videos are still downloaded on this computer. The first share downloads Cloudflare's tunnel program, about 60 MB.
 
 ## Who writes the notes
 

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Video notes</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; font: 17px/1.5 system-ui, sans-serif; background: Canvas; color: CanvasText; }
+  main { max-width: 26rem; padding: 2rem; text-align: center; }
+  h1 { font-size: 1.6rem; margin: 0 0 .5rem; }
+  p { margin: 0 0 1rem; opacity: .8; }
+  button { font: inherit; padding: .5rem 1.2rem; border-radius: .5rem; border: 1px solid; background: none; color: inherit; cursor: pointer; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Video notes</h1>
+  <p id="msg" role="status">Connecting…</p>
+  <button id="again" hidden>Try again</button>
+</main>
+<script>
+// Video notes runs on a laptop. While share.bat is running there, it saves its current
+// link in this repo's website field on GitHub; this page looks that up and goes there.
+const [owner] = location.hostname.split('.');
+const repo = location.pathname.split('/')[1] || 'yt-notes';
+const msg = document.getElementById('msg'), again = document.getElementById('again');
+
+async function go() {
+  msg.textContent = 'Connecting…';
+  again.hidden = true;
+  try {
+    const { homepage } = await (await fetch(`https://api.github.com/repos/${owner}/${repo}`, { cache: 'no-store' })).json();
+    if (!/^https:\/\/[a-z0-9-]+\.trycloudflare\.com\/?$/.test(homepage ?? '')) throw new Error('no link');
+    const link = homepage.replace(/\/$/, '');
+    const alive = await fetch(`${link}/alive`, { signal: AbortSignal.timeout(10000) });
+    if (!alive.ok) throw new Error('offline');
+    location.replace(`${link}/`);
+  } catch {
+    msg.textContent = "Video notes is offline right now. It runs on a laptop: start share.bat there, then try again.";
+    again.hidden = false;
+  }
+}
+again.onclick = go;
+go();
+</script>
+</body>
+</html>

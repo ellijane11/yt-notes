@@ -160,6 +160,8 @@ SHARE_PASSWORD = None
 @app.before_request
 def guard():
     if request.environ.get("SERVER_PORT") == str(SHARE_PORT):
+        if request.path == "/alive":   # lets the fixed link on GitHub Pages see that sharing is on
+            return jsonify(ok=True), 200, {"Access-Control-Allow-Origin": "*"}
         given = request.authorization.password if request.authorization else ""
         if not SHARE_PASSWORD or not hmac.compare_digest(given.encode(), SHARE_PASSWORD.encode()):
             return "Enter the password shown in the share window.", 401, {"WWW-Authenticate": 'Basic realm="Video notes"'}
@@ -444,16 +446,35 @@ def share():
                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
 
     def watch():
+        shown = False
         for line in tunnel.stderr:
             found = re.search(r"https://[a-z0-9-]+\.trycloudflare\.com", line)
-            if found:
-                print(f"\nPublic link:  {found.group(0)}\nPassword:     {SHARE_PASSWORD}  (any username)\n"
-                      "The link works while this window is open, and changes each time you share.\n")
+            if found and not shown:
+                shown = True
+                link = found.group(0)
+                fixed = publish_link(link)
+                print(f"\nLink:         {fixed or link}\n" + (f"Today's link: {link}\n" if fixed else "") +
+                      f"Password:     {SHARE_PASSWORD}  (any username)\n"
+                      "The link works while this window is open.\n")
         print("The tunnel stopped. Close this window and run share.bat again.")
 
     threading.Thread(target=watch, daemon=True).start()
     import atexit
     atexit.register(tunnel.terminate)
+
+
+def publish_link(link):
+    """Puts today's tunnel link in the GitHub repo's website field, where the fixed
+    GitHub Pages link (docs/index.html) looks it up. Returns the fixed link, or None."""
+    import subprocess
+    try:
+        remote = subprocess.run(["git", "remote", "get-url", "origin"], cwd=HERE, capture_output=True, text=True).stdout
+        owner, repo = re.search(r"github\.com[:/]([^/]+)/([^/.\s]+)", remote).groups()
+        subprocess.run(["gh", "repo", "edit", f"{owner}/{repo}", "--homepage", link], check=True, capture_output=True,
+                       timeout=30, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        return f"https://{owner.lower()}.github.io/{repo}/"
+    except Exception:
+        return None   # no git, no GitHub CLI or not signed in: today's link still works
 
 
 def keep_downloader_fresh():
